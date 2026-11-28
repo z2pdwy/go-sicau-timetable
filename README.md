@@ -49,6 +49,18 @@ CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-dar
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-windows-amd64.exe ./cmd/tcb
 ```
 
+## GitHub Actions 自动构建
+
+仓库已配置 [.github/workflows/build.yml](./.github/workflows/build.yml)：
+
+- **日常构建**：每次推送到 `main` 分支或在 GitHub Actions 页面点击 **Run workflow**，会自动执行 `go vet` / `go test`，并编译上传 Linux / macOS / Windows（`amd64` 与 `arm64`）共 6 个平台的单二进制构建产物（可在 Workflow 运行详情页的 Artifacts 中下载）。
+- **自动发布 Release**：推送 `v*` 版本标签后会自动打包 6 个平台二进制与 `SHA256SUMS.txt` 并发布到 GitHub Releases：
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
 ## 测试
 
 ```bash
