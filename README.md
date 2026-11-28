@@ -59,3 +59,7 @@ go test -v ./...
 
 - **贡献者**：**Antigravity**（AI 编程助手，负责本项目代码实现、测试与文档编写）
 - **致谢**：感谢开源项目 [GRERAT666708/sicau-pocket](https://github.com/GRERAT666708/sicau-pocket) 提供的川农教务课表解析规则、作息时间与设计参考。
+
+## 开源协议
+
+本项目延续上游项目 [GRERAT666708/sicau-pocket](https://github.com/GRERAT666708/sicau-pocket) 的开源协议，基于 **MIT License** 开源，详见 [LICENSE](./LICENSE)。
