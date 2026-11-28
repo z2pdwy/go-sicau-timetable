@@ -10,6 +10,20 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      target:
+        description: "选择需要编译的目标平台（all 为全部 6 个平台）"
+        required: true
+        default: "linux/amd64"
+        type: choice
+        options:
+          - linux/amd64
+          - linux/arm64
+          - darwin/amd64
+          - darwin/arm64
+          - windows/amd64
+          - windows/arm64
+          - all
 
 permissions:
   contents: read
@@ -18,6 +32,8 @@ jobs:
   test:
     name: Vet & Test
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,32 +49,44 @@ jobs:
       - name: Go test
         run: go test -race -v ./...
 
+      - name: Resolve target matrix
+        id: set-matrix
+        run: |
+          TARGET="${{ inputs.target || 'all' }}"
+          case "$TARGET" in
+            linux/amd64)
+              MATRIX='[{"goos":"linux","goarch":"amd64","asset":"tcb-linux-amd64"}]'
+              ;;
+            linux/arm64)
+              MATRIX='[{"goos":"linux","goarch":"arm64","asset":"tcb-linux-arm64"}]'
+              ;;
+            darwin/amd64)
+              MATRIX='[{"goos":"darwin","goarch":"amd64","asset":"tcb-darwin-amd64"}]'
+              ;;
+            darwin/arm64)
+              MATRIX='[{"goos":"darwin","goarch":"arm64","asset":"tcb-darwin-arm64"}]'
+              ;;
+            windows/amd64)
+              MATRIX='[{"goos":"windows","goarch":"amd64","asset":"tcb-windows-amd64.exe"}]'
+              ;;
+            windows/arm64)
+              MATRIX='[{"goos":"windows","goarch":"arm64","asset":"tcb-windows-arm64.exe"}]'
+              ;;
+            *)
+              MATRIX='[{"goos":"linux","goarch":"amd64","asset":"tcb-linux-amd64"},{"goos":"linux","goarch":"arm64","asset":"tcb-linux-arm64"},{"goos":"darwin","goarch":"amd64","asset":"tcb-darwin-amd64"},{"goos":"darwin","goarch":"arm64","asset":"tcb-darwin-arm64"},{"goos":"windows","goarch":"amd64","asset":"tcb-windows-amd64.exe"},{"goos":"windows","goarch":"arm64","asset":"tcb-windows-arm64.exe"}]'
+              ;;
+          esac
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
     needs: test
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - goos: linux
-            goarch: amd64
-            asset: tcb-linux-amd64
-          - goos: linux
-            goarch: arm64
-            asset: tcb-linux-arm64
-          - goos: darwin
-            goarch: amd64
-            asset: tcb-darwin-amd64
-          - goos: darwin
-            goarch: arm64
-            asset: tcb-darwin-arm64
-          - goos: windows
-            goarch: amd64
-            asset: tcb-windows-amd64.exe
-          - goos: windows
-            goarch: arm64
-            asset: tcb-windows-arm64.exe
+        include: ${{ fromJSON(needs.test.outputs.matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -53,8 +53,9 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-wi
 
 仓库已配置 [.github/workflows/build.yml](./.github/workflows/build.yml)：
 
-- **日常构建**：每次推送到 `main` 分支或在 GitHub Actions 页面点击 **Run workflow**，会自动执行 `go vet` / `go test`，并编译上传 Linux / macOS / Windows（`amd64` 与 `arm64`）共 6 个平台的单二进制构建产物（可在 Workflow 运行详情页的 Artifacts 中下载）。
-- **自动发布 Release**：推送 `v*` 版本标签后会自动打包 6 个平台二进制与 `SHA256SUMS.txt` 并发布到 GitHub Releases：
+- **按需单平台编译**：打开 GitHub 仓库 → **Actions** → **Build and Release** → 点击右侧 **Run workflow**，在下拉框里只选你需要的单个平台（如 `linux/amd64`、`darwin/arm64`、`windows/amd64`，或选 `all` 全量构建），只会运行对应的 1 个构建任务；完成后进入该次运行记录左侧 **摘要（Summary）** 页面最下方的 **Artifacts** 下载。
+- **日常提交检查**：推送到 `main` 分支仅运行 `go vet` 和 `go test`，不会重复编译全部平台。
+- **正式发布（直接下载无需解压）**：推送 `v*` 版本标签后会自动编译全部 6 个平台并发布到仓库右侧 **Releases** 页面（含 `SHA256SUMS.txt`）：
 
 ```bash
 git tag v1.0.0
