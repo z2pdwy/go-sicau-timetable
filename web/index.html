@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>川农课表 · SICAU Timetable</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-row topbar-main">
+        <div class="brand-group">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="17" rx="3"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">川农课表</div>
+            <button id="btn-term-badge" class="term-pill" type="button" title="点击修改学期设置">
+              <span id="term-badge-text">加载中...</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="week-controls desktop-only-flex" id="week-controls-slot">
+          <button id="btn-prev-week" class="icon-btn" type="button" aria-label="上一周" title="上一周">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <label class="week-select-wrap">
+            <select id="week-select" class="week-select" aria-label="选择周次"></select>
+          </label>
+          <button id="btn-next-week" class="icon-btn" type="button" aria-label="下一周" title="下一周">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button id="btn-today-week" class="ghost-pill hidden" type="button">回本周</button>
+        </div>
+
+        <div class="actions-group">
+          <button id="btn-toggle-ghost" class="chip-btn desktop-only-inline" type="button" aria-pressed="true" title="切换显示非本周课程">
+            <span>非本周</span>
+          </button>
+          <button id="btn-open-import" class="primary-btn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>导入课表</span>
+          </button>
+          <button id="btn-open-settings" class="icon-btn" type="button" aria-label="学期设置" title="学期设置">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          </button>
+          <button id="btn-theme" class="icon-btn" type="button" aria-label="切换主题" title="切换深色/浅色主题">
+            <svg id="icon-sun" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+            <svg id="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile secondary controls -->
+      <div class="topbar-row mobile-bar">
+        <div class="week-controls">
+          <button id="btn-prev-week-m" class="icon-btn icon-btn-sm" type="button" aria-label="上一周">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <select id="week-select-m" class="week-select week-select-sm" aria-label="选择周次"></select>
+          <button id="btn-next-week-m" class="icon-btn icon-btn-sm" type="button" aria-label="下一周">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button id="btn-today-week-m" class="ghost-pill ghost-pill-sm hidden" type="button">本周</button>
+        </div>
+
+        <div class="mobile-right-controls">
+          <button id="btn-toggle-ghost-m" class="chip-btn chip-btn-sm" type="button" aria-pressed="true">非本周</button>
+          <div class="segmented" role="tablist" aria-label="视图切换">
+            <button id="seg-week" class="seg-item active" type="button" role="tab" aria-selected="true">周</button>
+            <button id="seg-day" class="seg-item" type="button" role="tab" aria-selected="false">日</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div id="status-strip" class="status-strip">
+        <span id="status-summary">正在加载课表…</span>
+        <span id="status-live" class="status-live"></span>
+      </div>
+
+      <!-- Empty State -->
+      <section id="empty-state" class="empty-card hidden">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        </div>
+        <h2>还没有导入课程表</h2>
+        <p>支持教务网 HTML 源码/文件导入、公开课表链接，也可以先载入一份川农示例课表体验效果。</p>
+        <div class="empty-actions">
+          <button id="btn-empty-import" class="primary-btn" type="button">导入我的课表</button>
+          <button id="btn-empty-sample" class="secondary-btn" type="button">载入示例课表</button>
+        </div>
+      </section>
+
+      <!-- Week Grid View -->
+      <section id="week-view" class="timetable-card">
+        <div class="grid-header" id="grid-header"></div>
+        <div class="grid-body" id="grid-body">
+          <div class="time-rail" id="time-rail"></div>
+          <div class="days-canvas" id="days-canvas"></div>
+        </div>
+        <div class="grid-footer-note">
+          <span>连排同课程自动合并 · 点击课程卡片查看详情 · 课表仅保存在当前浏览器本地</span>
+        </div>
+      </section>
+
+      <!-- Mobile Day Agenda View -->
+      <section id="day-view" class="day-view hidden">
+        <div id="day-pills" class="day-pills"></div>
+        <div id="day-agenda" class="day-agenda"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Course Detail Modal -->
+  <div id="modal-course" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="course-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <div id="course-modal-badge" class="course-week-badge"></div>
+          <h3 id="course-modal-title" class="modal-title"></h3>
+        </div>
+        <button class="icon-btn modal-close" data-close="modal-course" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div id="course-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Import Modal -->
+  <div id="modal-import" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-sheet modal-sheet-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="import-modal-title" class="modal-title">导入川农课表</h3>
+          <p class="modal-subtitle">解析预览无误后再覆盖当前课表</p>
+        </div>
+        <button class="icon-btn modal-close" data-close="modal-import" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div id="import-form-panel">
+          <div class="tabs" role="tablist">
+            <button class="tab-btn active" data-tab="html" type="button">HTML 源码 / 文件 <span class="tab-tag">推荐</span></button>
+            <button class="tab-btn" data-tab="url" type="button">公开链接</button>
+            <button class="tab-btn" data-tab="sample" type="button">示例课表</button>
+          </div>
+
+          <!-- Tab: HTML -->
+          <div id="tab-html" class="tab-pane active">
+            <div class="dropzone" id="html-dropzone">
+              <input type="file" id="html-file-input" accept=".html,.htm,.txt" hidden />
+              <div class="dropzone-text">
+                <strong>选择或拖拽保存的课表网页 (.html / .htm)</strong>
+                <span>自动兼容 GB2312 与 UTF-8 编码</span>
+              </div>
+              <button id="btn-pick-file" class="secondary-btn btn-sm" type="button">选择文件</button>
+            </div>
+            <label class="field-label" for="html-textarea">或直接粘贴课表页 HTML 源码</label>
+            <textarea id="html-textarea" class="textarea" rows="6" placeholder="粘贴包含课表 <table> 的完整 HTML 源码..."></textarea>
+            <details class="helper-box">
+              <summary>使用 WebVPN / 统一身份认证时，如何一键提取课表 HTML？</summary>
+              <p>在电脑浏览器打开教务网「个人课表」页后，按 <kbd>F12</kbd> 打开控制台（Console），粘贴以下脚本并回车，即可自动复制含内嵌 iframe 的完整源码（或自动下载 .html 文件）：</p>
+              <div class="code-copy-wrap">
+                <pre id="grab-script-code" class="code-box"></pre>
+                <button id="btn-copy-script" class="secondary-btn btn-sm" type="button">复制脚本</button>
+              </div>
+            </details>
+            <div class="pane-actions">
+              <button id="btn-parse-html" class="primary-btn" type="button">解析并预览</button>
+            </div>
+          </div>
+
+          <!-- Tab: URL -->
+          <div id="tab-url" class="tab-pane">
+            <div class="field">
+              <label class="field-label" for="url-input">教务网公开课表链接（仅支持 jiaowu.sicau.edu.cn）</label>
+              <input id="url-input" class="input" type="url" placeholder="https://jiaowu.sicau.edu.cn/web/web/js_kb_cha/kbjshi.asp?bianhao=..." />
+            </div>
+            <div class="pane-actions">
+              <button id="btn-parse-url" class="primary-btn" type="button">抓取并预览</button>
+            </div>
+          </div>
+
+          <!-- Tab: Sample -->
+          <div id="tab-sample" class="tab-pane">
+            <p class="helper-text">载入一份川农风格示例课表（包含连排合并课、单双周交替课、晚上课程），方便快速预览 PC 与手机端排版效果。</p>
+            <div class="pane-actions">
+              <button id="btn-parse-sample" class="primary-btn" type="button">预览示例课表</button>
+            </div>
+          </div>
+
+          <div id="import-feedback" class="feedback hidden"></div>
+        </div>
+
+        <!-- Preview & Confirm Panel -->
+        <div id="import-preview-panel" class="hidden">
+          <div class="preview-summary">
+            <div>
+              <h4 id="preview-title">解析成功</h4>
+              <p id="preview-meta"></p>
+            </div>
+            <span id="preview-campus-badge" class="badge hidden"></span>
+          </div>
+          <div id="preview-list" class="preview-list"></div>
+          <div class="preview-actions">
+            <button id="btn-preview-back" class="secondary-btn" type="button">返回修改</button>
+            <button id="btn-preview-commit" class="primary-btn" type="button">确认覆盖导入</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="settings-modal-title" class="modal-title">学期与课表设置</h3>
+        <button class="icon-btn modal-close" data-close="modal-settings" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="settings-form" class="settings-form">
+          <div class="field">
+            <label class="field-label" for="set-term-name">学期名称</label>
+            <input id="set-term-name" class="input" type="text" required placeholder="例如 2026-2027 学年第一学期" />
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label class="field-label" for="set-term-start">第 1 周周一日期</label>
+              <input id="set-term-start" class="input" type="date" required />
+            </div>
+            <div class="field">
+              <label class="field-label" for="set-total-weeks">总周数</label>
+              <input id="set-total-weeks" class="input" type="number" min="1" max="30" required />
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="set-campus">校区</label>
+            <select id="set-campus" class="input">
+              <option value="成都">成都校区</option>
+              <option value="雅安">雅安校区</option>
+              <option value="都江堰">都江堰校区</option>
+            </select>
+          </div>
+          <div class="settings-actions">
+            <button id="btn-clear-courses" class="danger-btn" type="button">清空课表</button>
+            <button class="primary-btn" type="submit">保存设置</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

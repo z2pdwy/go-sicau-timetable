@@ -1,0 +1,7 @@
+/tcb
+/tcb.exe
+/dist/
+/data/
+*.tmp
+.DS_Store
+Thumbs.db
