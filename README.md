@@ -2,6 +2,9 @@
 
 川农课表（SICAU Timetable）—— 基于 Go 语言的**无状态单二进制课表服务端**，内嵌适配 PC 与手机浏览器的响应式网页，课程表解析逻辑移植自 [GRERAT666708/sicau-pocket](https://github.com/GRERAT666708/sicau-pocket)。
 
+> [!WARNING]
+> **AI 编程警告**：本项目代码及文档主要由 AI（**Antigravity**）自动生成与实现，可能存在未覆盖到的边界情况或潜在缺陷。在部署到生产环境或公网暴露服务前，请自行审阅源码、核对安全边界并评估使用风险。
+
 ## 核心特性
 
 - **单二进制部署**：纯 Go 标准库 + `golang.org/x/text`（`CGO_ENABLED=0`），前端页面通过 `//go:embed` 打包进可执行文件，支持 macOS / Linux / Windows。
@@ -51,3 +54,8 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-wi
 ```bash
 go test -v ./...
 ```
+
+## 贡献与致谢
+
+- **贡献者**：**Antigravity**（AI 编程助手，负责本项目代码实现、测试与文档编写）
+- **致谢**：感谢开源项目 [GRERAT666708/sicau-pocket](https://github.com/GRERAT666708/sicau-pocket) 提供的川农教务课表解析规则、作息时间与设计参考。
