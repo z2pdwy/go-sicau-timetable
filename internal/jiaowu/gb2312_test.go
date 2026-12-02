@@ -17,6 +17,12 @@ func TestDecodeHTMLBytes(t *testing.T) {
 		t.Fatalf("UTF-8 decode mismatch: %q", got)
 	}
 
+	// Browser-saved UTF-8 HTML that still has a legacy gb2312 meta tag must remain UTF-8
+	utf8WithLegacyMeta := `<html><head><meta charset="gb2312"></head><body>思想道德与法治</body></html>`
+	if got := DecodeHTMLBytes([]byte(utf8WithLegacyMeta), ""); got != utf8WithLegacyMeta {
+		t.Fatalf("UTF-8 with gb2312 meta mismatch: %q", got)
+	}
+
 	gbInput := `<html><meta charset="gb2312"><body>思想道德与法治</body></html>`
 	gbBytes, err := io.ReadAll(transform.NewReader(strings.NewReader(gbInput), simplifiedchinese.GB18030.NewEncoder()))
 	if err != nil {

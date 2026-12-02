@@ -61,6 +61,36 @@ func TestStaticAssets(t *testing.T) {
 	}
 }
 
+func TestUserscriptEndpoint(t *testing.T) {
+	srv := newTestServer(t)
+	h := srv.Handler()
+
+	req := httptest.NewRequest(http.MethodGet, "/sicau-timetable-importer.user.js", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /sicau-timetable-importer.user.js = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/javascript") {
+		t.Fatalf("unexpected Content-Type: %q", ct)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"// ==UserScript==",
+		"@match        *://jiaowu.sicau.edu.cn/*",
+		"@match        *://webvpn.sicau.edu.cn/*",
+		"downloadHtml",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("userscript missing %q", want)
+		}
+	}
+	if strings.Contains(body, "GM_xmlhttpRequest") {
+		t.Fatalf("userscript should not request GM_xmlhttpRequest permission")
+	}
+}
+
 func TestGetTimetableDefaultsAndImportSampleStateless(t *testing.T) {
 	srv := newTestServer(t)
 	h := srv.Handler()

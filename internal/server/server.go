@@ -46,6 +46,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /", s.handleIndex)
 	s.mux.HandleFunc("GET /style.css", s.serveAsset("style.css", "text/css; charset=utf-8"))
 	s.mux.HandleFunc("GET /app.js", s.serveAsset("app.js", "application/javascript; charset=utf-8"))
+	s.mux.HandleFunc("GET /sicau-timetable-importer.user.js", s.serveAsset("sicau-timetable-importer.user.js", "application/javascript; charset=utf-8"))
 
 	s.mux.HandleFunc("GET /api/timetable", s.handleGetTimetable)
 

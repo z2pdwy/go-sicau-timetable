@@ -3,40 +3,19 @@ package jiaowu
 import (
 	"bytes"
 	"io"
-	"regexp"
-	"strings"
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/transform"
 )
 
-var reMetaCharset = regexp.MustCompile(`(?is)<meta[^>]+charset\s*=\s*["']?\s*([a-z0-9_-]+)`)
-
-// DecodeHTMLBytes decodes HTML bytes as UTF-8 or GB18030/GB2312 depending on headers,
-// HTML meta tags, and UTF-8 validity.
+// DecodeHTMLBytes decodes HTML bytes as UTF-8 when valid (e.g. browser-exported UTF-8 HTML
+// that still carries a legacy <meta charset="gb2312"> tag), falling back to GB18030/GB2312.
 func DecodeHTMLBytes(data []byte, contentType string) string {
+	_ = contentType
 	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 
-	ct := strings.ToLower(contentType)
-	headLen := len(data)
-	if headLen > 4096 {
-		headLen = 4096
-	}
-	metaCharset := ""
-	if m := reMetaCharset.FindSubmatch(data[:headLen]); len(m) == 2 {
-		metaCharset = strings.ToLower(string(m[1]))
-	}
-
-	isDeclaredGB := strings.Contains(ct, "gb2312") || strings.Contains(ct, "gbk") || strings.Contains(ct, "gb18030") ||
-		strings.Contains(metaCharset, "gb2312") || strings.Contains(metaCharset, "gbk") || strings.Contains(metaCharset, "gb18030")
-	isDeclaredUTF8 := strings.Contains(ct, "utf-8") || strings.Contains(ct, "utf8") ||
-		metaCharset == "utf-8" || metaCharset == "utf8"
-
-	if isDeclaredUTF8 && utf8.Valid(data) {
-		return string(data)
-	}
-	if !isDeclaredGB && utf8.Valid(data) {
+	if utf8.Valid(data) {
 		return string(data)
 	}
 

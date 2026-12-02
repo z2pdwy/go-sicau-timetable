@@ -49,6 +49,15 @@ CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-dar
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-windows-amd64.exe ./cmd/tcb
 ```
 
+## 油猴插件导出课表 HTML
+
+仓库提供轻量油猴脚本（零网络权限，仅在本地导出 `.html` 或复制源码），支持 **Tampermonkey（篡改猴）**、**Violentmonkey（暴力猴）**、**ScriptCat（脚本猫）**：
+
+1. 安装浏览器油猴扩展后，点击服务首页「导入课表」里的 **「安装油猴脚本」**（`<你的服务地址>/sicau-timetable-importer.user.js`），或直接安装仓库中的 [web/sicau-timetable-importer.user.js](./web/sicau-timetable-importer.user.js)。
+2. 在浏览器打开 `jiaowu.sicau.edu.cn` 或 `webvpn.sicau.edu.cn` 正常登录并进入课表页面。
+3. 点击页面右下角悬浮窗的 **「导出课表 (.html)」**（自动包含同源 `iframe` 内容并统一转为 UTF-8），或点击 **「复制源码」**。
+4. 回到川农课表网页的「导入课表」弹窗，直接拖入刚下载的 `.html` 文件或粘贴源码，预览确认即可。
+
 ## GitHub Actions 自动构建
 
 仓库已配置 [.github/workflows/build.yml](./.github/workflows/build.yml)：
