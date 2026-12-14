@@ -32,8 +32,6 @@ jobs:
   test:
     name: Vet & Test
     runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -52,76 +50,33 @@ jobs:
       - name: Go test
         run: go test -race -v ./...
 
-      - name: Resolve target matrix
-        id: set-matrix
-        run: |
-          TARGET="${{ inputs.target || 'all' }}"
-          case "$TARGET" in
-            linux/amd64)
-              MATRIX='[{"goos":"linux","goarch":"amd64","asset":"tcb-linux-amd64"}]'
-              ;;
-            linux/arm64)
-              MATRIX='[{"goos":"linux","goarch":"arm64","asset":"tcb-linux-arm64"}]'
-              ;;
-            darwin/amd64)
-              MATRIX='[{"goos":"darwin","goarch":"amd64","asset":"tcb-darwin-amd64"}]'
-              ;;
-            darwin/arm64)
-              MATRIX='[{"goos":"darwin","goarch":"arm64","asset":"tcb-darwin-arm64"}]'
-              ;;
-            windows/amd64)
-              MATRIX='[{"goos":"windows","goarch":"amd64","asset":"tcb-windows-amd64.exe"}]'
-              ;;
-            windows/arm64)
-              MATRIX='[{"goos":"windows","goarch":"arm64","asset":"tcb-windows-arm64.exe"}]'
-              ;;
-            *)
-              MATRIX='[{"goos":"linux","goarch":"amd64","asset":"tcb-linux-amd64"},{"goos":"linux","goarch":"arm64","asset":"tcb-linux-arm64"},{"goos":"darwin","goarch":"amd64","asset":"tcb-darwin-amd64"},{"goos":"darwin","goarch":"arm64","asset":"tcb-darwin-arm64"},{"goos":"windows","goarch":"amd64","asset":"tcb-windows-amd64.exe"},{"goos":"windows","goarch":"arm64","asset":"tcb-windows-arm64.exe"}]'
-              ;;
-          esac
-          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
-
-  build:
-    name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
-    needs: test
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.test.outputs.matrix) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - name: Build local timetable parser
-        run: go run ./cmd/buildwasm
-
-      - name: Build single binary
+      - name: Build selected binaries
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         env:
+          TARGET: ${{ inputs.target || 'all' }}
           CGO_ENABLED: "0"
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags="-s -w" -o "dist/${{ matrix.asset }}" ./cmd/tcb
-          ls -lh "dist/${{ matrix.asset }}"
+          for platform in {linux,darwin,windows}/{amd64,arm64}; do
+            [[ "$TARGET" == all || "$TARGET" == "$platform" ]] || continue
+            os=${platform%/*}
+            arch=${platform#*/}
+            asset="tcb-$os-$arch"
+            if [[ "$os" == windows ]]; then asset+=".exe"; fi
+            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/$asset" ./cmd/tcb
+          done
 
-      - name: Upload binary artifact
+      - name: Upload binaries
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
-          path: dist/${{ matrix.asset }}
+          name: tcb-binaries
+          path: dist/tcb-*
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: test
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -130,8 +85,8 @@ jobs:
       - name: Download all binaries
         uses: actions/download-artifact@v4
         with:
+          name: tcb-binaries
           path: dist
-          merge-multiple: true
 
       - name: Generate SHA256 checksums
         working-directory: dist
@@ -141,6 +96,7 @@ jobs:
 
       - name: Create or update Release
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then

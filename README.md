@@ -64,7 +64,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-wi
 
 仓库已配置 [.github/workflows/build.yml](./.github/workflows/build.yml)：
 
-- **按需单平台编译**：打开 GitHub 仓库 → **Actions** → **Build and Release** → 点击右侧 **Run workflow**，在下拉框里只选你需要的单个平台（如 `linux/amd64`、`darwin/arm64`、`windows/amd64`，或选 `all` 全量构建），只会运行对应的 1 个构建任务；完成后进入该次运行记录左侧 **摘要（Summary）** 页面最下方的 **Artifacts** 下载。
+- **按需单平台编译**：打开 GitHub 仓库 → **Actions** → **Build and Release** → 点击右侧 **Run workflow**，在下拉框里只选你需要的单个平台（如 `linux/amd64`、`darwin/arm64`、`windows/amd64`，或选 `all` 全量构建），仅编译所选平台，所有平台共用同一份 WebAssembly 解析器；完成后进入该次运行记录左侧 **摘要（Summary）** 页面最下方的 **Artifacts** 下载 `tcb-binaries`。
 - **日常提交检查**：推送到 `main` 分支会生成解析器并运行 `go vet` 和 `go test`，不会重复编译全部平台。
 - **正式发布（直接下载无需解压）**：推送 `v*` 版本标签后会自动编译全部 6 个平台并发布到仓库右侧 **Releases** 页面（含 `SHA256SUMS.txt`）：
 
