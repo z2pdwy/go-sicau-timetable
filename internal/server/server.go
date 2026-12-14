@@ -1,8 +1,9 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -10,29 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"tcb/internal/jiaowu"
 	"tcb/internal/model"
 	"tcb/internal/store"
 	"tcb/web"
 )
 
-const maxImportBytes = 10 << 20 // 10 MB
+// Server only serves assets, calendar defaults and sample data.
+type Server struct{ mux *http.ServeMux }
 
-// Server handles stateless timetable import APIs and serves the embedded Web UI.
-type Server struct {
-	client *jiaowu.Client
-	mux    *http.ServeMux
-}
-
-// New constructs a stateless Server with all routes registered.
-func New(client *jiaowu.Client) *Server {
-	if client == nil {
-		client = jiaowu.NewClient()
-	}
-	s := &Server{
-		client: client,
-		mux:    http.NewServeMux(),
-	}
+func New() *Server {
+	s := &Server{mux: http.NewServeMux()}
 	s.routes()
 	return s
 }
@@ -49,10 +37,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /sicau-timetable-importer.user.js", s.serveAsset("sicau-timetable-importer.user.js", "application/javascript; charset=utf-8"))
 
 	s.mux.HandleFunc("GET /api/timetable", s.handleGetTimetable)
-
-	s.mux.HandleFunc("POST /api/import/html", s.handleImportHTML)
-	s.mux.HandleFunc("POST /api/import/url", s.handleImportURL)
-	s.mux.HandleFunc("POST /api/import/sample", s.handleImportSample)
+	s.mux.HandleFunc("GET /parser-worker.js", s.serveAsset("parser-worker.js", "application/javascript; charset=utf-8"))
+	s.mux.HandleFunc("GET /wasm_exec.js", s.serveAsset("generated/wasm_exec.js", "application/javascript; charset=utf-8"))
+	s.mux.HandleFunc("GET /parser.wasm", s.serveAsset("generated/parser.wasm.gz", "application/wasm"))
+	s.mux.HandleFunc("GET /api/import/sample", s.handleImportSample)
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +60,26 @@ func (s *Server) serveAsset(name, contentType string) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Cache-Control", "no-cache")
+		switch name {
+		case "parser-worker.js":
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'")
+		case "index.html":
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+		case "generated/parser.wasm.gz":
+			w.Header().Set("Vary", "Accept-Encoding")
+			if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+				reader, err := gzip.NewReader(bytes.NewReader(data))
+				if err != nil {
+					http.Error(w, "Invalid parser", 500)
+					return
+				}
+				defer reader.Close()
+				_, _ = io.Copy(w, reader)
+				return
+			}
+			w.Header().Set("Content-Encoding", "gzip")
+		}
 		_, _ = w.Write(data)
 	}
 }
@@ -82,12 +90,6 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
-func readJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes)
-	dec := json.NewDecoder(r.Body)
-	return dec.Decode(dst)
-}
-
 func (s *Server) handleGetTimetable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
@@ -96,59 +98,6 @@ func (s *Server) handleGetTimetable(w http.ResponseWriter, r *http.Request) {
 		"periodGroups": model.DefaultPeriodGroups,
 		"today":        time.Now().Format("2006-01-02"),
 	})
-}
-
-func (s *Server) handleImportHTML(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes)
-	ct := strings.ToLower(r.Header.Get("Content-Type"))
-
-	var htmlText string
-
-	if strings.HasPrefix(ct, "multipart/form-data") {
-		if err := r.ParseMultipartForm(maxImportBytes); err != nil {
-			var maxErr *http.MaxBytesError
-			if errors.As(err, &maxErr) {
-				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"ok": false, "message": "上传文件不能超过 10 MB"})
-				return
-			}
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "读取上传表单失败"})
-			return
-		}
-		file, _, err := r.FormFile("file")
-		if err != nil {
-			htmlText = r.FormValue("html")
-		} else {
-			defer file.Close()
-			raw, readErr := io.ReadAll(io.LimitReader(file, maxImportBytes))
-			if readErr != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "读取上传文件失败"})
-				return
-			}
-			htmlText = jiaowu.DecodeHTMLBytes(raw, "")
-		}
-	} else {
-		var req struct {
-			HTML string `json:"html"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "请求 JSON 格式错误"})
-			return
-		}
-		htmlText = req.HTML
-	}
-
-	writeJSON(w, http.StatusOK, s.client.ImportFromHTML(htmlText))
-}
-
-func (s *Server) handleImportURL(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		URL string `json:"url"`
-	}
-	if err := readJSONBody(w, r, &req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "请求格式错误"})
-		return
-	}
-	writeJSON(w, http.StatusOK, s.client.ImportFromURL(r.Context(), req.URL))
 }
 
 func (s *Server) handleImportSample(w http.ResponseWriter, r *http.Request) {

@@ -73,7 +73,7 @@ type Step struct {
 	OK     bool   `json:"ok"`
 }
 
-// ImportResult summarizes the outcome of parsing or fetching a timetable.
+// ImportResult summarizes the outcome of parsing a timetable.
 type ImportResult struct {
 	OK             bool     `json:"ok"`
 	Message        string   `json:"message"`
@@ -82,5 +82,4 @@ type ImportResult struct {
 	SlotCount      int      `json:"slotCount"`
 	BookingSkipped int      `json:"bookingSkipped"`
 	Campus         string   `json:"campus,omitempty"`
-	URL            string   `json:"url,omitempty"`
 }

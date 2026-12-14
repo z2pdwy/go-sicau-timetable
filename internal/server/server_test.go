@@ -3,23 +3,17 @@ package server
 import (
 	"bytes"
 	"encoding/json"
-	"io"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"golang.org/x/text/encoding/simplifiedchinese"
-	"golang.org/x/text/transform"
-
-	"tcb/internal/jiaowu"
 	"tcb/internal/model"
 )
 
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
-	return New(jiaowu.NewClient())
+	return New()
 }
 
 func TestStaticAssets(t *testing.T) {
@@ -79,12 +73,15 @@ func TestUserscriptEndpoint(t *testing.T) {
 	for _, want := range []string{
 		"// ==UserScript==",
 		"@match        *://jiaowu.sicau.edu.cn/*",
-		"@match        *://webvpn.sicau.edu.cn/*",
+		"@match        https://webvpn.sicau.edu.cn/*",
 		"downloadHtml",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("userscript missing %q", want)
 		}
+	}
+	if strings.Contains(body, "outerHTML") {
+		t.Fatal("unexpected raw HTML export")
 	}
 	if strings.Contains(body, "GM_xmlhttpRequest") {
 		t.Fatalf("userscript should not request GM_xmlhttpRequest permission")
@@ -114,9 +111,9 @@ func TestGetTimetableDefaultsAndImportSampleStateless(t *testing.T) {
 
 	// Sample endpoint returns courses without persisting server state
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/import/sample", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/import/sample", nil))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("POST /api/import/sample = %d", rec.Code)
+		t.Fatalf("GET /api/import/sample = %d", rec.Code)
 	}
 	var res model.ImportResult
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || !res.OK || len(res.Courses) == 0 {
@@ -132,40 +129,23 @@ func TestGetTimetableDefaultsAndImportSampleStateless(t *testing.T) {
 	}
 }
 
-func TestImportHTML_GB2312Multipart(t *testing.T) {
-	srv := newTestServer(t)
-	h := srv.Handler()
-
-	utf8HTML := `<html><head><meta charset="gb2312"></head><body>
-<table><tr><td>时段<td>节次<td>星期一<td>星期二<td>星期三<td>星期四<td>星期五<td>星期六<td>星期日
-<tr><td rowspan="2">上午<td>12 节<td>思想道德与法治405202609010202<br>唐刚(2)<br>5-14周<br>成都校区: 4-B608<td><td><td><td><td><td>
-<tr><td>34 节<td><td><td><td><td><td><td>
-</table></body></html>`
-
-	gbBytes, err := io.ReadAll(transform.NewReader(strings.NewReader(utf8HTML), simplifiedchinese.GB18030.NewEncoder()))
-	if err != nil {
-		t.Fatalf("encode GB18030: %v", err)
+func TestLocalOnly(t *testing.T) {
+	h := New().Handler()
+	for _, path := range []string{"/api/import/html", "/api/import/url", "/api/import/sample"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
+		if rec.Code != 405 && rec.Code != 404 {
+			t.Fatalf("POST %s accepted", path)
+		}
 	}
-
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	fw, _ := mw.CreateFormFile("file", "timetable.html")
-	_, _ = fw.Write(gbBytes)
-	_ = mw.Close()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/import/html", &buf)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("multipart import = %d: %s", rec.Code, rec.Body.String())
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/parser.wasm", nil))
+	if rec.Header().Get("Content-Type") != "application/wasm" || !bytes.HasPrefix(rec.Body.Bytes(), []byte("\x00asm")) {
+		t.Fatal("invalid wasm response")
 	}
-	var res model.ImportResult
-	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if !res.OK || len(res.Courses) != 1 || res.Courses[0].Name != "思想道德与法治" || res.Campus != "成都" {
-		t.Fatalf("unexpected import result: %+v", res)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/parser-worker.js", nil))
+	if !strings.Contains(rec.Header().Get("Content-Security-Policy"), "connect-src 'none'") {
+		t.Fatal("worker can connect to network")
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"tcb/internal/jiaowu"
 	"tcb/internal/server"
 )
 
@@ -26,7 +25,7 @@ func main() {
 	addr := flag.String("addr", envOrDefault("TCB_ADDR", ":8080"), "HTTP listen address")
 	flag.Parse()
 
-	srv := server.New(jiaowu.NewClient())
+	srv := server.New()
 	httpServer := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),

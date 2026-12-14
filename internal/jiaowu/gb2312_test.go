@@ -2,7 +2,7 @@ package jiaowu
 
 import (
 	"bytes"
-	"context"
+
 	"io"
 	"strings"
 	"testing"
@@ -33,16 +33,5 @@ func TestDecodeHTMLBytes(t *testing.T) {
 	}
 	if got := DecodeHTMLBytes(gbBytes, "text/html; charset=gb2312"); got != gbInput {
 		t.Fatalf("GB2312 decode mismatch: got %q, want %q", got, gbInput)
-	}
-}
-
-func TestImportFromURL_SSRFGuard(t *testing.T) {
-	c := NewClient()
-	res := c.ImportFromURL(context.Background(), "https://example.com/timetable.html")
-	if res.OK {
-		t.Fatalf("expected non-sicau host to be rejected")
-	}
-	if !strings.Contains(res.Message, "jiaowu.sicau.edu.cn") {
-		t.Fatalf("unexpected rejection message: %q", res.Message)
 	}
 }

@@ -14,7 +14,6 @@
   const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
   const WEEKDAYS_FULL = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-  const GRAB_SCRIPT = `(async()=>{const p=[document.documentElement.outerHTML];for(let i=0;i<window.frames.length;i++){try{const d=window.frames[i].document;if(d&&d.documentElement){p.push('<!--frame-->',d.documentElement.outerHTML);}}catch(e){}}const h=p.join('\\n');try{await navigator.clipboard.writeText(h);alert('已复制课表源码 ('+h.length+' 字符)，回到课表页面粘贴即可');}catch(e){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'text/html;charset=utf-8'}));a.download='sicau-timetable.html';a.click();}})();`;
 
   const $ = (id) => document.getElementById(id);
 
@@ -187,8 +186,8 @@
     showToast._timer = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
-  async function api(url, opts = {}) {
-    const resp = await fetch(url, opts);
+  async function api(url) {
+    const resp = await fetch(url);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok && !data.message) {
       throw new Error(`HTTP ${resp.status}`);
@@ -613,6 +612,11 @@
   }
 
   function closeModal(id) {
+    if (id === 'modal-import') {
+      endImport();
+      $('html-textarea').value = '';
+      state.pendingImport = null;
+    }
     $(id).classList.add('hidden');
   }
 
@@ -709,42 +713,99 @@
     }).join('');
   }
 
-  async function runPreviewRequest(btn, endpoint, bodyObj) {
-    const oldText = btn.textContent;
+  let parserDownload;
+  let activeImport;
+
+  function loadParser() {
+    if (!parserDownload) {
+      parserDownload = fetch('./parser.wasm', { signal: AbortSignal.timeout?.(60000) })
+        .then(response => {
+          if (!response.ok) throw new Error();
+          return response.arrayBuffer();
+        })
+        .catch(() => {
+          parserDownload = null;
+          throw new Error('本地解析器加载失败，请检查网络后重试。课表未上传。');
+        });
+    }
+    return parserDownload;
+  }
+
+  // One worker per preview. Termination releases Go memory and raw input.
+  function parseLocally(wasm, bytes, signal) {
+    return new Promise((resolve, reject) => {
+      const worker = new Worker('./parser-worker.js');
+      const timer = setTimeout(() => finish(null), 30000);
+      function finish(result) {
+        clearTimeout(timer);
+        worker.terminate();
+        if (result) resolve(result);
+        else reject(new Error('本地解析失败，请检查课表格式或更新浏览器。课表未上传。'));
+      }
+      signal.addEventListener('abort', () => finish(null), { once: true });
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = () => finish(null);
+      worker.postMessage({ wasm, bytes }, [bytes.buffer]);
+    });
+  }
+
+  async function previewLocal(input) {
+    if (activeImport) return;
+    if (typeof WebAssembly === 'undefined' || typeof Worker === 'undefined') {
+      showFeedback({ ok: false, message: '当前浏览器不支持本地解析，请使用新版浏览器。课表未上传。' });
+      return;
+    }
+    const job = new AbortController();
+    activeImport = job;
+    const btn = $('btn-parse-html');
     btn.disabled = true;
-    btn.textContent = '解析中…';
     hideFeedback();
     try {
-      const { data } = await api(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...bodyObj, previewOnly: true }),
-      });
-      showImportPreview(data);
+      const source = typeof input === 'string' ? new Blob([input]) : input;
+      if (!source.size) throw new Error('请先粘贴课表或选择文件。');
+      if (source.size > 10 * 1024 * 1024) throw new Error('请选择不超过 10 MB 的课表文件或缩短粘贴内容。');
+      btn.textContent = '加载本地解析器…';
+      const wasm = await loadParser();
+      const bytes = new Uint8Array(await source.arrayBuffer());
+      if (job.signal.aborted) return;
+      btn.textContent = '本地解析中…';
+      const result = await parseLocally(wasm, bytes, job.signal);
+      if (!job.signal.aborted) showImportPreview(result);
     } catch (err) {
-      showFeedback({ ok: false, message: '请求失败：' + err.message });
+      if (!job.signal.aborted) showFeedback({ ok: false, message: err.message });
     } finally {
-      btn.disabled = false;
-      btn.textContent = oldText;
+      if (activeImport === job) endImport();
     }
   }
 
-  async function handleHtmlFileUpload(file) {
-    if (!file) return;
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('previewOnly', 'true');
-    hideFeedback();
-    try {
-      const { data } = await api('./api/import/html', { method: 'POST', body: fd });
-      showImportPreview(data);
-    } catch (err) {
-      showFeedback({ ok: false, message: '文件上传解析失败：' + err.message });
-    }
+  function endImport() {
+    activeImport?.abort();
+    activeImport = null;
+    $('btn-parse-html').disabled = false;
+    $('btn-parse-html').textContent = '本地解析并预览';
   }
 
   function bindEvents() {
-    $('grab-script-code').textContent = GRAB_SCRIPT;
+    const code = $('grab-script-code');
+    const helper = code.closest('details');
+    const copyButton = $('btn-copy-script');
+    copyButton.disabled = true;
+    helper.addEventListener('toggle', async () => {
+      if (!helper.open || !copyButton.disabled || code.dataset.loading) return;
+      code.dataset.loading = '1';
+      code.textContent = '正在加载提取脚本…';
+      try {
+        const response = await fetch('./sicau-timetable-importer.user.js');
+        const script = await response.text();
+        if (!response.ok || !script.startsWith('// ==UserScript==')) throw new Error();
+        code.textContent = script;
+        copyButton.disabled = false;
+      } catch {
+        code.textContent = '加载失败，请收起后重新打开。';
+      } finally {
+        delete code.dataset.loading;
+      }
+    });
 
     $('btn-theme').addEventListener('click', () => {
       applyTheme(state.theme === 'dark' ? 'light' : 'dark');
@@ -816,17 +877,16 @@
     // Open import
     const openImport = () => {
       resetImportModal();
+      if (typeof WebAssembly !== 'undefined' && typeof Worker !== 'undefined') {
+        loadParser().catch(() => {});
+      }
       openModal('modal-import');
     };
     $('btn-open-import').addEventListener('click', openImport);
     $('btn-empty-import').addEventListener('click', openImport);
 
     $('btn-empty-sample').addEventListener('click', async () => {
-      const { ok, data } = await api('./api/import/sample', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      });
+      const { ok, data } = await api('./api/import/sample');
       if (ok && data.ok) {
         saveLocalData({
           ...state.data,
@@ -843,6 +903,7 @@
     // Import tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        endImport();
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
         document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
         btn.classList.add('active');
@@ -854,7 +915,7 @@
     // Copy script
     $('btn-copy-script').addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(GRAB_SCRIPT);
+        await navigator.clipboard.writeText(code.textContent);
         showToast('已复制提取脚本');
       } catch {
         showToast('请手动全选复制上方脚本');
@@ -867,7 +928,7 @@
     $('btn-pick-file').addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', (e) => {
       if (e.target.files && e.target.files[0]) {
-        handleHtmlFileUpload(e.target.files[0]);
+        previewLocal(e.target.files[0]);
         e.target.value = '';
       }
     });
@@ -877,19 +938,18 @@
       e.preventDefault();
       dropzone.classList.remove('dragover');
       if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleHtmlFileUpload(e.dataTransfer.files[0]);
+        previewLocal(e.dataTransfer.files[0]);
       }
     });
 
-    // Import submit buttons
-    $('btn-parse-html').addEventListener('click', (e) => {
-      runPreviewRequest(e.currentTarget, './api/import/html', { html: $('html-textarea').value });
-    });
-    $('btn-parse-url').addEventListener('click', (e) => {
-      runPreviewRequest(e.currentTarget, './api/import/url', { url: $('url-input').value });
-    });
-    $('btn-parse-sample').addEventListener('click', (e) => {
-      runPreviewRequest(e.currentTarget, './api/import/sample', {});
+    $('btn-parse-html').addEventListener('click', () => previewLocal($('html-textarea').value.trim()));
+    $('btn-parse-sample').addEventListener('click', async () => {
+      try {
+        const { data } = await api('./api/import/sample');
+        if ($('tab-sample').classList.contains('active')) showImportPreview(data);
+      } catch {
+        showFeedback({ ok: false, message: '示例课表加载失败，请重试。' });
+      }
     });
 
     $('btn-preview-back').addEventListener('click', () => {

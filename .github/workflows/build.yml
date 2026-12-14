@@ -43,6 +43,9 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Build local timetable parser
+        run: go run ./cmd/buildwasm
+
       - name: Go vet
         run: go vet ./...
 
@@ -95,6 +98,9 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
+      - name: Build local timetable parser
+        run: go run ./cmd/buildwasm
 
       - name: Build single binary
         env:

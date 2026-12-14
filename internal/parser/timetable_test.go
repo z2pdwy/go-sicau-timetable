@@ -111,3 +111,13 @@ func TestParseTimetableAny_TextFallback(t *testing.T) {
 		t.Fatalf("unexpected slot: %+v", slots[0])
 	}
 }
+
+func TestMergedPeriodPairs(t *testing.T) {
+	slots := ParseTimetableHTML(`<table>
+    <tr><td>节次</td><td>星期一</td><td>星期二</td><td>星期三</td><td>星期四</td><td>星期五</td></tr>
+    <tr><td>12节</td><td rowspan="2">高等数学01020304<br>李华<br>1-16周<br>2-607</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>34节</td><td></td><td></td><td></td><td></td></tr></table>`)
+	if len(slots) != 1 || slots[0].Start != 1 || slots[0].End != 4 || slots[0].Day != 1 {
+		t.Fatalf("merged periods: %+v", slots)
+	}
+}

@@ -5,3 +5,4 @@
 *.tmp
 .DS_Store
 Thumbs.db
+/web/generated/

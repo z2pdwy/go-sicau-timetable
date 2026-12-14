@@ -138,6 +138,9 @@ func ParseTable(tableHTML string) [][]HTMLCell {
 		return nil
 	}
 	rowsHTML = rowsHTML[1:]
+	if len(rowsHTML) > 4096 {
+		return nil
+	}
 
 	grid := make([][]*HTMLCell, 0, len(rowsHTML))
 	ensureCell := func(r, c int) {
@@ -175,6 +178,10 @@ func ParseTable(tableHTML string) [][]HTMLCell {
 			}
 			rowSpan := attrNumber(attrs, "rowspan")
 			colSpan := attrNumber(attrs, "colspan")
+			// Bound grid expansion in browsers with limited memory.
+			if rowSpan > 4096 || colSpan > 256 || col+colSpan > 256 || rowIndex+rowSpan > 4096 {
+				return nil
+			}
 			lines := HTMLToLines(cellHTML)
 			cell := &HTMLCell{
 				Lines:   lines,
@@ -201,6 +208,9 @@ func ParseTable(tableHTML string) [][]HTMLCell {
 		}
 	}
 
+	if width*len(grid) > 100000 {
+		return nil
+	}
 	result := make([][]HTMLCell, len(grid))
 	for r, row := range grid {
 		line := make([]HTMLCell, width)

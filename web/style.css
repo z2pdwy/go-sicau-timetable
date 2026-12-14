@@ -773,6 +773,8 @@ html, body {
 .helper-box p { margin: 8px 0; line-height: 1.5; }
 .code-copy-wrap { display: flex; flex-direction: column; gap: 8px; }
 .code-box {
+  max-height: 30vh;
+  overflow-y: auto;
   margin: 0;
   padding: 8px 10px;
   background: var(--surface);

@@ -598,6 +598,7 @@ func parseLayoutRows(layout *gridLayout, roomHint string) []ParsedSlot {
 
 	var slots []ParsedSlot
 	var carried *[2]int
+	periods := make([][2]int, len(grid))
 
 	for r := layout.headerRow + 1; r < len(grid); r++ {
 		row := grid[r]
@@ -641,6 +642,12 @@ func parseLayoutRows(layout *gridLayout, roomHint string) []ParsedSlot {
 			start, end = carried[0], carried[1]
 		}
 
+		periods[r] = [2]int{start, end}
+	}
+
+	for r := layout.headerRow + 1; r < len(grid); r++ {
+		row := grid[r]
+		start, end := periods[r][0], periods[r][1]
 		for _, day := range days {
 			col := dayCols[day]
 			if col < 0 || col >= len(row) {
@@ -657,9 +664,12 @@ func parseLayoutRows(layout *gridLayout, roomHint string) []ParsedSlot {
 					room = roomHint
 				}
 				spanEnd := start + maxInt(1, cell.RowSpan) - 1
-				if end > spanEnd {
-					spanEnd = end
+				// A single row can represent a pair of periods, e.g. 12节 and 34节.
+				last := r + cell.RowSpan - 1
+				if cell.RowSpan > 1 && last < len(periods) && periods[last][0] > start {
+					spanEnd = periods[last][1]
 				}
+				spanEnd = max(end, spanEnd)
 				slots = append(slots, ParsedSlot{
 					Name:    info.name,
 					Teacher: info.teacher,
