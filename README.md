@@ -60,18 +60,11 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/tcb-wi
 3. 点击页面右下角悬浮窗的 **「下载课表」** 或 **「复制课表」**。课表可能包含课程、教师和教室信息，请勿随意分享。导入时浏览器只请求程序资源，文件内容和粘贴文本在独立 Worker 里解析，失败也不会上传。确认导入后仅将课程和设置写入当前站点的 localStorage，清除站点数据会丢失课表。
 4. 回到川农课表网页的「导入课表」弹窗，直接拖入刚下载的 `.html` 文件或粘贴源码，预览确认即可。
 
-## GitHub Actions 自动构建
+## GitHub Actions 手动编译
 
-仓库已配置 [.github/workflows/build.yml](./.github/workflows/build.yml)：
+打开 [手动编译](https://github.com/z2pdwy/go-sicau-timetable/actions/workflows/build.yml)，点击 **Run workflow**，选择一个目标平台并运行。支持 Linux、macOS（darwin）和 Windows，每种系统可选 amd64 或 arm64。完成后在本次运行的 **Artifacts** 下载对应平台的压缩包。
 
-- **按需单平台编译**：打开 GitHub 仓库 → **Actions** → **Build and Release** → 点击右侧 **Run workflow**，在下拉框里只选你需要的单个平台（如 `linux/amd64`、`darwin/arm64`、`windows/amd64`，或选 `all` 全量构建），仅编译所选平台，所有平台共用同一份 WebAssembly 解析器；完成后进入该次运行记录左侧 **摘要（Summary）** 页面最下方的 **Artifacts** 下载 `tcb-binaries`。
-- **日常提交检查**：推送到 `main` 分支会生成解析器并运行 `go vet` 和 `go test`，不会重复编译全部平台。
-- **正式发布（直接下载无需解压）**：推送 `v*` 版本标签后会自动编译全部 6 个平台并发布到仓库右侧 **Releases** 页面（含 `SHA256SUMS.txt`）：
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+推送代码、创建 PR 和推送标签均不会自动运行或发布版本。
 
 ## 测试
 

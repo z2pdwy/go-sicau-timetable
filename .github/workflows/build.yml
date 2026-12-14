@@ -1,18 +1,11 @@
-name: Build and Release
+name: 手动编译
+run-name: 编译 ${{ inputs.target }}
 
 on:
-  push:
-    branches:
-      - main
-    tags:
-      - "v*"
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       target:
-        description: "选择需要编译的目标平台（all 为全部 6 个平台）"
+        description: "选择需要编译的目标平台"
         required: true
         default: "linux/amd64"
         type: choice
@@ -23,14 +16,13 @@ on:
           - darwin/arm64
           - windows/amd64
           - windows/arm64
-          - all
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Vet & Test
+  build:
+    name: 编译 ${{ inputs.target }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -44,63 +36,25 @@ jobs:
       - name: Build local timetable parser
         run: go run ./cmd/buildwasm
 
-      - name: Go vet
-        run: go vet ./...
-
-      - name: Go test
-        run: go test -race -v ./...
-
-      - name: Build selected binaries
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+      - name: Build selected binary
+        id: binary
         env:
-          TARGET: ${{ inputs.target || 'all' }}
+          TARGET: ${{ inputs.target }}
           CGO_ENABLED: "0"
         run: |
+          case "$TARGET" in
+            linux/amd64|linux/arm64|darwin/amd64|darwin/arm64|windows/amd64|windows/arm64) ;;
+            *) exit 1 ;;
+          esac
+          export GOOS="${TARGET%/*}" GOARCH="${TARGET#*/}"
+          asset="tcb-$GOOS-$GOARCH"
+          if [[ "$GOOS" == windows ]]; then asset+=".exe"; fi
           mkdir -p dist
-          for platform in {linux,darwin,windows}/{amd64,arm64}; do
-            [[ "$TARGET" == all || "$TARGET" == "$platform" ]] || continue
-            os=${platform%/*}
-            arch=${platform#*/}
-            asset="tcb-$os-$arch"
-            if [[ "$os" == windows ]]; then asset+=".exe"; fi
-            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/$asset" ./cmd/tcb
-          done
+          go build -trimpath -ldflags="-s -w" -o "dist/$asset" ./cmd/tcb
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
 
-      - name: Upload binaries
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: tcb-binaries
-          path: dist/tcb-*
+          name: ${{ steps.binary.outputs.asset }}
+          path: dist/${{ steps.binary.outputs.asset }}
           if-no-files-found: error
-
-  release:
-    name: Publish GitHub Release
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download all binaries
-        uses: actions/download-artifact@v4
-        with:
-          name: tcb-binaries
-          path: dist
-
-      - name: Generate SHA256 checksums
-        working-directory: dist
-        run: |
-          sha256sum tcb-* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Create or update Release
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "$GITHUB_REF_NAME"
-          fi
